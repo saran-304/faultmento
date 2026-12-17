@@ -1,0 +1,21 @@
+# secrets
+.env
+.env.*
+!.env.example
+agent_config.yaml
+band_agent/agent_config.yaml
+*credentials*.json
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+*.db
+*.db-journal
+
+# node
+node_modules/
+frontend/dist/
+*.log

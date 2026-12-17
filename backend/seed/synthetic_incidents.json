@@ -1,0 +1,150 @@
+{
+  "_note": "SYNTHETIC DEMO DATA. All incidents, people (roles only), lots and values are invented for the FaultMemento demo. Any number is a synthetic value.",
+  "incidents": [
+    {
+      "code": "INC-S001", "title": "[SYNTHETIC] Brownout during Wi-Fi connect on bench", "mcu": "ESP32", "board_rev": "B", "fw_version": "1.2.0",
+      "pattern_tag": "pattern-a-brownout-wifi", "observed_at": "2026-06-03T09:20:00Z",
+      "conditions": "Bench test, powered from USB through the on-board 3.3 V regulator, Wi-Fi station connecting to the lab access point.",
+      "observations": "Device resets every time it reaches the Wi-Fi auth state; never completes association.",
+      "raw_log": "SYNTHETIC DEMO DATA\nI (398) wifi:new:<6,0>, old:<1,0>, ap:<255,255>, sta:<6,0>, prof:1\nI (405) wifi:state: init -> auth (b0)\nBrownout detector was triggered\n\nets Jun  8 2016 00:22:57\nrst:0xc (SW_CPU_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)",
+      "steps": [
+        {"action": "Rolled firmware back to the previous Wi-Fi driver release", "result": "Brownout still occurred at the same point in the connect sequence", "hypothesis": "Wi-Fi driver regression in the new firmware", "hypothesis_outcome": "ruled_out", "author_role": "Firmware engineer A"},
+        {"action": "Swapped the USB cable and host port for a short, known-good cable", "result": "No change; brownout on every connect attempt", "hypothesis": "Faulty or high-resistance USB cable", "hypothesis_outcome": "ruled_out", "author_role": "Bench engineer A"},
+        {"action": "Scope capture of the 3.3 V rail during Wi-Fi connect", "result": "Scope capture showed the 3.3 V rail dipping well below nominal during Wi-Fi TX bursts", "hypothesis": "Power delivery cannot supply Wi-Fi TX current peaks", "hypothesis_outcome": "supported", "author_role": "Bench engineer A"}
+      ],
+      "resolution": {"root_cause": "Power delivery: insufficient bulk capacitance at the 3.3 V regulator output on the rev B layout, so the rail sagged during Wi-Fi TX bursts", "fix": "Added a bulk capacitor at the regulator output (rework); change incorporated into board rev C (ECO-12, synthetic)", "verification_evidence": "After rework, scope capture showed the rail staying within tolerance during TX bursts and 200 connect cycles (synthetic value) completed with no brownout", "status": "verified", "approved_by": "Hardware lead A"}
+    },
+    {
+      "code": "INC-S002", "title": "[SYNTHETIC] Brownout during OTA download", "mcu": "ESP32", "board_rev": "B", "fw_version": "1.3.0",
+      "pattern_tag": "pattern-a-brownout-wifi", "observed_at": "2026-06-20T14:05:00Z",
+      "conditions": "Field-return unit on bench, OTA firmware download over Wi-Fi with sustained TX.",
+      "observations": "Reset occurs a few seconds into the OTA download, never at idle.",
+      "raw_log": "SYNTHETIC DEMO DATA\nI (8812) esp_https_ota: Starting OTA...\nI (9120) esp_https_ota: Writing to partition subtype 16 at offset 0x110000\nBrownout detector was triggered\n\nets Jun  8 2016 00:22:57\nrst:0xc (SW_CPU_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)",
+      "steps": [
+        {"action": "Checked OTA partition table and flash write timing", "result": "Partition table correct; resets happen during network receive, not only during flash writes", "hypothesis": "Flash write current spike alone causes the brownout", "hypothesis_outcome": "ruled_out", "author_role": "Firmware engineer B"},
+        {"action": "Applied the INC-S001 bulk-capacitor rework to five affected boards", "result": "All five reworked boards completed repeated OTA downloads with no brownout", "hypothesis": "Same power delivery weakness as INC-S001", "hypothesis_outcome": "supported", "author_role": "Bench engineer B"}
+      ],
+      "resolution": {"root_cause": "Same as INC-S001: insufficient bulk capacitance at the 3.3 V regulator output on rev B; sustained Wi-Fi TX during OTA pulls the rail down", "fix": "Applied the INC-S001 bulk-capacitor rework", "verification_evidence": "Rework with the INC-S001 fix confirmed on 5 boards (synthetic) completing repeated OTA downloads without brownout", "status": "verified", "approved_by": "Hardware lead A"}
+    },
+    {
+      "code": "INC-S003", "title": "[SYNTHETIC] Brownout at boot on battery pack in cold chamber", "mcu": "ESP32", "board_rev": "C", "fw_version": "1.4.0",
+      "pattern_tag": "pattern-a-brownout-wifi", "observed_at": "2026-07-11T08:40:00Z",
+      "conditions": "Environmental test, battery pack power, cold chamber at a low temperature setpoint.",
+      "observations": "Brownout at boot only when cold; same board boots fine at room temperature.",
+      "raw_log": "SYNTHETIC DEMO DATA\nets Jun  8 2016 00:22:57\nrst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)\nI (31) boot: ESP-IDF v5.x 2nd stage bootloader\nBrownout detector was triggered\n\nets Jun  8 2016 00:22:57\nrst:0xc (SW_CPU_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)",
+      "steps": [
+        {"action": "Booted the same board on the bench supply inside the cold chamber", "result": "Boot succeeded on the bench supply at the same temperature", "hypothesis": "Rev C regulator or capacitor problem (like INC-S001)", "hypothesis_outcome": "ruled_out", "author_role": "Test engineer C"},
+        {"action": "Measured battery pack terminal voltage under boot load while cold", "result": "Terminal voltage sagged noticeably under load when cold", "hypothesis": "Battery internal resistance rises at low temperature", "hypothesis_outcome": "inconclusive", "author_role": "Test engineer C"}
+      ],
+      "resolution": null
+    },
+    {
+      "code": "INC-S004", "title": "[SYNTHETIC] HardFault after UART DMA change", "mcu": "STM32", "board_rev": "A", "fw_version": "2.0.0",
+      "pattern_tag": "pattern-b-dma-alignment", "observed_at": "2026-05-14T11:00:00Z",
+      "conditions": "Bench, UART RX via DMA at high baud rate after the DMA refactor.",
+      "observations": "HardFault within seconds of streaming data into the UART.",
+      "raw_log": "SYNTHETIC DEMO DATA\n[HardFault] HardFault_Handler entered\nPC  = 0x08004A3C\nLR  = 0x08004A11\nSP  = 0x20007F20\nPSR = 0x61000000\nCFSR = 0x00008200\nHFSR = 0x40000000\nBFAR = 0x2000123A",
+      "steps": [
+        {"action": "Painted the stack and checked high-water marks", "result": "Plenty of stack headroom in all tasks and the main stack", "hypothesis": "Stack overflow", "hypothesis_outcome": "ruled_out", "author_role": "Firmware engineer D"},
+        {"action": "Decoded CFSR (precise bus fault, BFAR valid) and looked up BFAR against the DMA buffer", "result": "BFAR pointed into the DMA RX buffer at an address not aligned to the transfer width", "hypothesis": "DMA RX buffer misaligned for the configured transfer width", "hypothesis_outcome": "supported", "author_role": "Firmware engineer D"}
+      ],
+      "resolution": {"root_cause": "DMA RX buffer alignment issue: buffer not aligned to the DMA transfer width after the refactor", "fix": "Aligned the RX buffer and made its size a multiple of the transfer width", "verification_evidence": "Overnight UART streaming soak test completed with no fault after the fix (synthetic)", "status": "verified", "approved_by": "Firmware lead B"}
+    },
+    {
+      "code": "INC-S005", "title": "[SYNTHETIC] UsageFault UNALIGNED in buffer parser", "mcu": "STM32", "board_rev": "A", "fw_version": "2.0.1",
+      "pattern_tag": "pattern-b-dma-alignment", "observed_at": "2026-05-22T16:30:00Z",
+      "conditions": "Bench, unaligned-access trapping enabled during the same DMA work.",
+      "observations": "UsageFault when parsing incoming frames.",
+      "raw_log": "SYNTHETIC DEMO DATA\n[UsageFault] UsageFault_Handler entered\nPC  = 0x08005B10\nLR  = 0x08005AE7\nSP  = 0x20007E88\nCFSR = 0x01000000",
+      "steps": [
+        {"action": "Disabled the new DMA path and fed frames from a static buffer", "result": "Fault still occurred in the parser", "hypothesis": "DMA controller corrupting memory", "hypothesis_outcome": "ruled_out", "author_role": "Firmware engineer D"},
+        {"action": "Mapped PC to the parser and inspected pointer casts", "result": "Parser reads 32-bit fields through casted pointers at odd offsets", "hypothesis": "Unaligned word access in the buffer parser", "hypothesis_outcome": "supported", "author_role": "Firmware engineer D"}
+      ],
+      "resolution": {"root_cause": "Unaligned access in the buffer parser (casted pointer reads at odd offsets)", "fix": "Replaced casted reads with memcpy-based reads", "verification_evidence": "Parser unit tests with odd offsets plus a bench soak passed with trapping enabled (synthetic)", "status": "verified", "approved_by": "Firmware lead B"}
+    },
+    {
+      "code": "INC-S006", "title": "[SYNTHETIC] HardFault after SPI DMA change", "mcu": "STM32", "board_rev": "B", "fw_version": "2.1.0",
+      "pattern_tag": "pattern-b-dma-alignment", "observed_at": "2026-08-02T10:15:00Z",
+      "conditions": "Bench, SPI flash access via DMA from an interrupt handler.",
+      "observations": "Intermittent HardFault under heavy SPI traffic.",
+      "raw_log": "SYNTHETIC DEMO DATA\n[HardFault] HardFault_Handler entered\nPC  = 0x08006C44\nLR  = 0xFFFFFFF1\nSP  = 0x20000F10\nCFSR = 0x00000400\nHFSR = 0x40000000",
+      "steps": [
+        {"action": "Checked DMA buffer alignment (lesson from INC-S004)", "result": "SPI buffers are correctly aligned", "hypothesis": "DMA buffer misalignment as in INC-S004", "hypothesis_outcome": "ruled_out", "author_role": "Firmware engineer E"},
+        {"action": "Looked at SP and LR (handler mode) at the fault", "result": "SP was near the bottom of the main stack region", "hypothesis": "ISR stack overflow", "hypothesis_outcome": "inconclusive", "author_role": "Firmware engineer E"}
+      ],
+      "resolution": null
+    },
+    {
+      "code": "INC-S007", "title": "[SYNTHETIC] MemManage fault in logging task", "mcu": "STM32", "board_rev": "B", "fw_version": "2.1.0",
+      "pattern_tag": null, "observed_at": "2026-08-09T13:45:00Z",
+      "conditions": "Bench, MPU enabled, verbose logging on.",
+      "observations": "MemManage fault after the logger flushes a full buffer.",
+      "raw_log": "SYNTHETIC DEMO DATA\n[MemManage] MemManage_Handler entered\nPC  = 0x08007D02\nLR  = 0x08007CF1\nCFSR = 0x00000082\nMMFAR = 0x00000000",
+      "steps": [
+        {"action": "Reproduced with the MPU disabled", "result": "No fault with MPU disabled, so the access is real but normally hidden", "hypothesis": "Spurious MPU configuration error", "hypothesis_outcome": "ruled_out", "author_role": "Firmware engineer E"},
+        {"action": "Noted MMFAR is zero with DACCVIOL and MMARVALID set", "result": "Access to address zero from the logging task", "hypothesis": "Null pointer dereference into an MPU-protected region", "hypothesis_outcome": "inconclusive", "author_role": "Firmware engineer E"}
+      ],
+      "resolution": null
+    },
+    {
+      "code": "INC-S008", "title": "[SYNTHETIC] Intermittent resets during vibration test", "mcu": "ESP32", "board_rev": "C", "fw_version": "1.4.0",
+      "pattern_tag": "pattern-c-production-fixture", "production_lot": "L-2311", "observed_at": "2026-09-04T09:00:00Z",
+      "conditions": "Vibration table test, production lot L-2311 boards.",
+      "observations": "Random resets only while the table is running; reset reason varies.",
+      "raw_log": "SYNTHETIC DEMO DATA\nets Jun  8 2016 00:22:57\nrst:0x10 (RTCWDT_RTC_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)\nI (29) boot: ESP-IDF v5.x 2nd stage bootloader",
+      "steps": [
+        {"action": "Increased watchdog timeouts and disabled the task watchdog", "result": "Resets continued during vibration", "hypothesis": "Firmware watchdog settings too aggressive", "hypothesis_outcome": "ruled_out", "author_role": "Test engineer C"},
+        {"action": "Monitored board-to-board connector continuity during vibration", "result": "Brief open circuits on the connector correlated with resets", "hypothesis": "Intermittent board-to-board connector contact", "hypothesis_outcome": "supported", "author_role": "Test engineer C"}
+      ],
+      "resolution": {"root_cause": "Intermittent board-to-board connector contact on lot L-2311", "fix": "Added a connector retention clip", "verification_evidence": "Repeated vibration test runs on clipped lot L-2311 boards completed without reset (synthetic)", "status": "verified", "approved_by": "Quality lead A"}
+    },
+    {
+      "code": "INC-S009", "title": "[SYNTHETIC] Task watchdog during vibration", "mcu": "ESP32", "board_rev": "C", "fw_version": "1.4.1",
+      "pattern_tag": "pattern-c-production-fixture", "production_lot": "L-2311", "observed_at": "2026-09-18T15:20:00Z",
+      "conditions": "Vibration table test, lot L-2311 board without retention clip.",
+      "observations": "Task watchdog fired during vibration.",
+      "raw_log": "SYNTHETIC DEMO DATA\nE (51234) task_wdt: Task watchdog got triggered. The following tasks did not reset the watchdog in time:\nE (51234) task_wdt:  - IDLE0 (CPU 0)\nE (51234) task_wdt: Tasks currently running:\nE (51234) task_wdt: CPU 0: sensor_task",
+      "steps": [
+        {"action": "Profiled sensor_task CPU usage on the bench (no vibration)", "result": "No watchdog without vibration", "hypothesis": "sensor_task starves the idle task in normal operation", "hypothesis_outcome": "ruled_out", "author_role": "Firmware engineer A"},
+        {"action": "Compared with INC-S008 symptoms", "result": "Same lot and same vibration-only behaviour", "hypothesis": "Same connector contact issue as INC-S008", "hypothesis_outcome": "inconclusive", "author_role": "Test engineer C"}
+      ],
+      "resolution": null
+    },
+    {
+      "code": "INC-S010", "title": "[SYNTHETIC] Resets only on production test station 2", "mcu": "STM32", "board_rev": "B", "fw_version": "2.0.1",
+      "pattern_tag": "pattern-c-production-fixture", "production_lot": "L-2402", "observed_at": "2026-10-07T07:50:00Z",
+      "conditions": "Production end-of-line test, station 2.",
+      "observations": "Boards reset during functional test on station 2 but pass on station 1.",
+      "raw_log": "SYNTHETIC DEMO DATA\n[BOOT] Reset cause: PIN reset\n[TEST] Station 2 functional test aborted at step 7",
+      "steps": [
+        {"action": "Moved failing boards to station 1", "result": "All failing boards passed on station 1", "hypothesis": "Board defect in lot L-2402", "hypothesis_outcome": "ruled_out", "author_role": "Production engineer A"},
+        {"action": "Inspected station 2 fixture", "result": "Worn pogo pins with intermittent contact on the reset and supply nets", "hypothesis": "Worn fixture pogo pins on station 2", "hypothesis_outcome": "supported", "author_role": "Production engineer A"}
+      ],
+      "resolution": {"root_cause": "Worn fixture pogo pins on production test station 2", "fix": "Replaced the pogo pins on station 2", "verification_evidence": "Previously failing boards passed on station 2 after pin replacement (synthetic)", "status": "verified", "approved_by": "Production lead A"}
+    },
+    {
+      "code": "INC-S011", "title": "[SYNTHETIC] Stack canary watchpoint in MQTT task after enabling TLS", "mcu": "ESP32", "board_rev": "C", "fw_version": "1.4.1",
+      "pattern_tag": null, "observed_at": "2026-10-21T12:10:00Z",
+      "conditions": "Bench, MQTT over TLS enabled for the first time.",
+      "observations": "Panic during the TLS handshake.",
+      "raw_log": "SYNTHETIC DEMO DATA\nGuru Meditation Error: Core  0 panic'ed (Unhandled debug exception).\nDebug exception reason: Stack canary watchpoint triggered (mqtt_task)\nCore  0 register dump:\nPC      : 0x400d5a2c  PS      : 0x00060036  A0      : 0x800d4f1e  A1      : 0x3ffb8a10\nEXCVADDR: 0x00000000  LBEG    : 0x4000c2e0  LEND    : 0x4000c2f6  LCOUNT  : 0x00000000\n\nBacktrace: 0x400d5a29:0x3ffb8a10 0x400d4f1b:0x3ffb8a40 0x400d3c55:0x3ffb8a70",
+      "steps": [
+        {"action": "Checked heap usage during the handshake", "result": "Free heap remained adequate", "hypothesis": "Heap exhaustion during TLS", "hypothesis_outcome": "ruled_out", "author_role": "Firmware engineer B"},
+        {"action": "Doubled mqtt_task stack size as an experiment", "result": "Handshake completed, no panic", "hypothesis": "mqtt_task stack too small for TLS", "hypothesis_outcome": "supported", "author_role": "Firmware engineer B"}
+      ],
+      "resolution": {"root_cause": "mqtt_task stack too small for the TLS handshake", "fix": "Increased the mqtt_task stack size", "verification_evidence": "Stack high-water mark showed headroom and repeated TLS reconnect tests passed (synthetic)", "status": "verified", "approved_by": "Firmware lead A"}
+    },
+    {
+      "code": "INC-S012", "title": "[SYNTHETIC] Guru Meditation LoadProhibited in sensor driver", "mcu": "ESP32", "board_rev": "B", "fw_version": "1.3.2",
+      "pattern_tag": null, "observed_at": "2026-11-05T10:30:00Z",
+      "conditions": "Bench, unit assembled without the optional I2C sensor.",
+      "observations": "Crash right after the sensor init log line.",
+      "raw_log": "SYNTHETIC DEMO DATA\nGuru Meditation Error: Core  1 panic'ed (LoadProhibited). Exception was unhandled.\n\nCore  1 register dump:\nPC      : 0x400d7b12  PS      : 0x00060a30  A0      : 0x800d7c40  A1      : 0x3ffbc5e0\nA2      : 0x00000000  A3      : 0x3ffbc610  A4      : 0x00000001  A5      : 0x00000000\nSAR     : 0x00000004  EXCCAUSE: 0x0000001c  EXCVADDR: 0x00000000  LBEG    : 0x400014fd\nLEND    : 0x4000150d  LCOUNT  : 0xffffffff\n\nBacktrace: 0x400d7b0f:0x3ffbc5e0 0x400d7c3d:0x3ffbc610 0x400d2e91:0x3ffbc640",
+      "steps": [
+        {"action": "Ran the same firmware on a unit with the sensor fitted", "result": "No crash with the sensor present", "hypothesis": "General memory corruption unrelated to the sensor", "hypothesis_outcome": "ruled_out", "author_role": "Firmware engineer A"},
+        {"action": "Mapped PC to the sensor driver read path", "result": "Driver dereferences the device handle after a failed probe", "hypothesis": "Null pointer when the I2C sensor is absent", "hypothesis_outcome": "inconclusive", "author_role": "Firmware engineer A"}
+      ],
+      "resolution": null
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+# Copy to agent_config.yaml (gitignored). Values come from Band web app -> Agents -> Connect remote agent.
+faultmemento:
+  agent_id: "<agent id>"
+  api_key: "<api key, shown once>"

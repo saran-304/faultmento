@@ -1,0 +1,2 @@
+Device stopped responding after about two hours on the bench.
+LED stayed solid green, no serial output after that.

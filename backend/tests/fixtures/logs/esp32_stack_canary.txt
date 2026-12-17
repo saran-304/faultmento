@@ -1,0 +1,7 @@
+SYNTHETIC DEMO DATA
+Guru Meditation Error: Core  0 panic'ed (Unhandled debug exception).
+Debug exception reason: Stack canary watchpoint triggered (mqtt_task)
+Core  0 register dump:
+PC      : 0x400d5a2c  PS      : 0x00060036  A0      : 0x800d4f1e  A1      : 0x3ffb8a10
+
+Backtrace: 0x400d5a29:0x3ffb8a10 0x400d4f1b:0x3ffb8a40
